@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../models/shared_file_item.dart';
 import '../services/hotspot_client.dart';
+import '../services/hotspot_discovery.dart';
 import '../utils/qr_link_parser.dart';
 import 'qr_scanner_screen.dart';
 
@@ -19,13 +20,54 @@ class ReceiveTab extends StatefulWidget {
 class _ReceiveTabState extends State<ReceiveTab> {
   final _urlController = TextEditingController(text: '192.168.43.1:8080');
   final _pinController = TextEditingController();
+  final _pinFocusNode = FocusNode();
   final _client = HotspotClient();
+  HotspotDiscoveryListener? _listener;
 
   bool _connecting = false;
+  bool _scanningLan = false;
   String? _error;
+  List<DiscoveredDevice> _discoveredDevices = [];
   List<RemoteFileItem> _remoteFiles = [];
   final Map<String, double> _progressById = {};
   final Map<String, String> _savedPathById = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _startDiscovery();
+  }
+
+  Future<void> _startDiscovery() async {
+    _listener?.stop();
+    final listener = HotspotDiscoveryListener(
+      onDevicesChanged: (devices) {
+        if (!mounted) return;
+        setState(() => _discoveredDevices = devices);
+      },
+    );
+    _listener = listener;
+    try {
+      await listener.start();
+      if (mounted) setState(() => _scanningLan = true);
+    } catch (_) {
+      if (mounted) setState(() => _scanningLan = false);
+    }
+  }
+
+  void _selectDiscoveredDevice(DiscoveredDevice device) {
+    setState(() {
+      _urlController.text = device.address;
+      _error = null;
+    });
+    _pinFocusNode.requestFocus();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('เลือกเครื่อง "${device.name}" แล้ว — กรอก PIN 4 หลักแล้วกดเชื่อมต่อ'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
 
   Future<void> _scanQr() async {
     final result = await Navigator.of(context).push<ScannedShareTarget>(
@@ -109,6 +151,8 @@ class _ReceiveTabState extends State<ReceiveTab> {
 
   @override
   void dispose() {
+    _listener?.stop();
+    _pinFocusNode.dispose();
     _urlController.dispose();
     _pinController.dispose();
     _client.dispose();
@@ -120,6 +164,71 @@ class _ReceiveTabState extends State<ReceiveTab> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // Live Auto-Discovery Card
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.radar,
+                      color: _scanningLan ? Colors.lightBlueAccent : Colors.grey,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'เครื่องที่พบในวง Hotspot (${_discoveredDevices.length})',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'ค้นหาใหม่',
+                      onPressed: () {
+                        _listener?.clear();
+                        _startDiscovery();
+                      },
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                if (_discoveredDevices.isEmpty)
+                  Text(
+                    _scanningLan
+                        ? 'กำลังค้นหาเครื่องที่เปิดแชร์ในวง Hotspot อัตโนมัติ...'
+                        : 'ไม่สามารถเปิดระบบค้นหาอัตโนมัติได้ — สามารถสแกน QR หรือกรอก IP ด้านล่างแทน',
+                    style: TextStyle(color: Colors.grey[400], fontSize: 12),
+                  )
+                else
+                  ..._discoveredDevices.map(
+                    (dev) => ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const CircleAvatar(
+                        child: Icon(Icons.smartphone, size: 20),
+                      ),
+                      title: Text(
+                        dev.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text('${dev.address} · ${dev.fileCount} ไฟล์'),
+                      trailing: FilledButton.tonal(
+                        onPressed: () => _selectDiscoveredDevice(dev),
+                        child: const Text('เลือก'),
+                      ),
+                      onTap: () => _selectDiscoveredDevice(dev),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -134,7 +243,7 @@ class _ReceiveTabState extends State<ReceiveTab> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'เชื่อมต่อ Wi-Fi ของเครื่องผู้ส่งก่อน จากนั้นสแกน QR หรือกรอก IP และ PIN 4 หลัก',
+                  'แตะเลือกเครื่องที่พบด้านบน, สแกน QR, หรือกรอก IP และ PIN 4 หลัก',
                   style: TextStyle(color: Colors.grey[400], fontSize: 12),
                 ),
                 const SizedBox(height: 12),
@@ -173,6 +282,7 @@ class _ReceiveTabState extends State<ReceiveTab> {
                 const SizedBox(height: 10),
                 TextField(
                   controller: _pinController,
+                  focusNode: _pinFocusNode,
                   keyboardType: TextInputType.number,
                   maxLength: 4,
                   decoration: const InputDecoration(

@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hotspot_share/models/shared_file_item.dart';
 import 'package:hotspot_share/services/hotspot_client.dart';
+import 'package:hotspot_share/services/hotspot_discovery.dart';
 import 'package:hotspot_share/services/hotspot_server.dart';
 import 'package:hotspot_share/utils/qr_link_parser.dart';
 import 'package:path/path.dart' as p;
@@ -79,5 +81,43 @@ void main() {
     expect(noScheme.pin, '9900');
 
     expect(parseHotspotQr('   '), isNull);
+  });
+
+  test('HotspotDiscoveryBroadcaster and Listener discover devices over UDP', () async {
+    final discoveredCompleter = Completer<List<DiscoveredDevice>>();
+    final listener = HotspotDiscoveryListener(
+      discoveryPort: 0,
+      onDevicesChanged: (devices) {
+        if (devices.isNotEmpty && !discoveredCompleter.isCompleted) {
+          discoveredCompleter.complete(devices);
+        }
+      },
+    );
+
+    await listener.start();
+    final broadcaster = HotspotDiscoveryBroadcaster(
+      sessionId: 'sender-test-1',
+      getDeviceName: () => 'Han Phone',
+      getIp: () => '192.168.43.1',
+      getServerPort: () => 8080,
+      getFileCount: () => 3,
+      discoveryPort: listener.boundPort,
+      interval: const Duration(milliseconds: 200),
+      overrideTargets: [InternetAddress.loopbackIPv4],
+    );
+
+    try {
+      await broadcaster.start();
+      final devices = await discoveredCompleter.future.timeout(
+        const Duration(seconds: 3),
+      );
+      expect(devices, hasLength(1));
+      expect(devices.first.name, 'Han Phone');
+      expect(devices.first.address, '192.168.43.1:8080');
+      expect(devices.first.fileCount, 3);
+    } finally {
+      broadcaster.stop();
+      listener.stop();
+    }
   });
 }

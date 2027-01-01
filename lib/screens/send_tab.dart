@@ -9,6 +9,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../models/shared_file_item.dart';
+import '../services/hotspot_discovery.dart';
 import '../services/hotspot_server.dart';
 import '../services/network_utils.dart';
 
@@ -21,14 +22,21 @@ class SendTab extends StatefulWidget {
 
 class _SendTabState extends State<SendTab> {
   HotspotServer? _server;
+  HotspotDiscoveryBroadcaster? _broadcaster;
+  late final TextEditingController _deviceNameController;
+  final String _sessionId = 'dev_${DateTime.now().microsecondsSinceEpoch}';
   List<NetworkInterfaceCandidate> _ipCandidates = [];
   String? _selectedIp;
-  String _statusMessage = 'เปิด Hotspot แล้วกด "เริ่มแชร์" เพื่อให้เครื่องอื่นเชื่อมต่อ';
+  String _statusMessage = 'เปิด Hotspot แล้วกด "เริ่มแชร์" เพื่อให้เครื่องอื่นค้นหาเจออัตโนมัติ';
   bool _starting = false;
 
   @override
   void initState() {
     super.initState();
+    final defaultName = Platform.localHostname.isNotEmpty
+        ? Platform.localHostname
+        : 'มือถือผู้ส่ง';
+    _deviceNameController = TextEditingController(text: defaultName);
     _initServerAndNetwork();
   }
 
@@ -41,6 +49,13 @@ class _SendTabState extends State<SendTab> {
         if (!mounted) return;
         setState(() => _statusMessage = msg);
       },
+    );
+    _broadcaster = HotspotDiscoveryBroadcaster(
+      sessionId: _sessionId,
+      getDeviceName: () => _deviceNameController.text,
+      getIp: () => _selectedIp,
+      getServerPort: () => _server?.port ?? 0,
+      getFileCount: () => _server?.sharedFiles.length ?? 0,
     );
     await _refreshIps();
   }
@@ -65,6 +80,7 @@ class _SendTabState extends State<SendTab> {
     if (server == null) return;
 
     if (server.isRunning) {
+      _broadcaster?.stop();
       await server.stop();
       await _setWakelock(false);
       if (!mounted) return;
@@ -78,10 +94,11 @@ class _SendTabState extends State<SendTab> {
     try {
       await _refreshIps();
       final port = await server.start(preferredPort: 8080);
+      await _broadcaster?.start();
       await _setWakelock(true);
       if (!mounted) return;
       setState(() {
-        _statusMessage = 'กำลังแชร์บนพอร์ต $port (เปิดหน้าจอค้างไว้ระหว่างส่ง)';
+        _statusMessage = 'กำลังแชร์บนพอร์ต $port · ประกาศตัวในวง Hotspot แล้ว';
       });
     } catch (e) {
       if (!mounted) return;
@@ -143,6 +160,8 @@ class _SendTabState extends State<SendTab> {
 
   @override
   void dispose() {
+    _broadcaster?.stop();
+    _deviceNameController.dispose();
     _setWakelock(false);
     _server?.stop();
     super.dispose();
@@ -195,6 +214,16 @@ class _SendTabState extends State<SendTab> {
                       ),
                 ),
                 const SizedBox(height: 12),
+                TextField(
+                  controller: _deviceNameController,
+                  decoration: const InputDecoration(
+                    labelText: 'ชื่อเครื่องที่จะแสดงให้เครื่องอื่นเห็น',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                    prefixIcon: Icon(Icons.smartphone, size: 18),
+                  ),
+                ),
+                const SizedBox(height: 10),
                 if (_ipCandidates.isNotEmpty)
                   DropdownButtonFormField<String>(
                     initialValue: _selectedIp,
