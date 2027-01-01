@@ -80,7 +80,7 @@
         </span>
         <div class="min-w-0">
           <div id="connectedRoomLabel" class="text-xs font-bold text-emerald-300">เชื่อมต่อห้องสำเร็จแล้ว</div>
-          <div class="text-[11px] text-emerald-200/75 truncate">พร้อมส่งรูปและไฟล์สลับกันได้ทั้ง 2 เครื่อง</div>
+          <div id="connRouteLabel" class="text-[11px] text-emerald-200/80 truncate">กำลังตรวจสอบเส้นทาง Hotspot / Wi-Fi...</div>
         </div>
       </div>
       <button id="btnDisconnect" class="px-3 py-1.5 rounded-xl bg-slate-900/70 hover:bg-slate-800 text-xs text-slate-300 border border-slate-700 shrink-0">
@@ -220,7 +220,12 @@
       <div id="progressBox" class="hidden p-3.5 rounded-2xl bg-slate-950/90 border border-sky-500/30 space-y-2">
         <div class="flex items-center justify-between gap-2 text-xs">
           <span id="progressTitle" class="font-semibold text-slate-100 truncate">กำลังส่ง...</span>
-          <span id="progressStats" class="font-mono tabular-nums text-sky-400 shrink-0">0% · 0 MB/s</span>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="progressStats" class="font-mono tabular-nums text-sky-400">0% · 0 MB/s</span>
+            <button id="btnCancelTransfer" class="hidden px-2 py-0.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-300 text-[11px] font-bold">
+              ยกเลิก
+            </button>
+          </div>
         </div>
         <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
           <div id="progressBar" class="h-full bg-gradient-to-r from-sky-400 to-indigo-400 transition-all duration-100" style="width: 0%"></div>
@@ -299,8 +304,8 @@
   <script>
   (() => {
     const PEER_PREFIX = 'han-transfer-room-';
-    const CHUNK_SIZE = 64 * 1024;
-    const MAX_BUFFERED = 4 * 1024 * 1024;
+    const CHUNK_SIZE = 16 * 1024; // 16 KB safe for all mobile WebRTC SCTP stacks
+    const MAX_BUFFERED = 512 * 1024; // 512 KB gentle mobile backpressure
 
     const PEER_CONFIG = {
       config: {
@@ -317,8 +322,10 @@
     let html5QrScanner = null;
     let isConnected = false;
     let sendingBusy = false;
+    let cancelRequested = false;
 
     let pendingQueue = [];
+    let sendQueue = [];
     let activePreview = null;
 
     let incomingMeta = null;
@@ -447,51 +454,113 @@
       }
     }
 
+    async function inspectConnectionRoute(dataConn) {
+      const labelEl = el('connRouteLabel');
+      try {
+        const pc = dataConn?.peerConnection;
+        if (!pc || !pc.getStats) return;
+        const stats = await pc.getStats();
+        let activePair = null;
+        const candidates = new Map();
+        stats.forEach(report => {
+          if (report.type === 'local-candidate' || report.type === 'remote-candidate') {
+            candidates.set(report.id, report);
+          }
+          if (report.type === 'candidate-pair' && (report.nominated || report.state === 'succeeded')) {
+            if (!activePair || report.nominated) activePair = report;
+          }
+        });
+        if (activePair) {
+          const local = candidates.get(activePair.localCandidateId);
+          const remote = candidates.get(activePair.remoteCandidateId);
+          const localType = local?.candidateType || '';
+          const remoteType = remote?.candidateType || '';
+          if (localType === 'host' && remoteType === 'host') {
+            labelEl.textContent = '⚡ ส่งตรงในวง Hotspot / Wi-Fi (LAN ความเร็วสูง)';
+          } else if (localType === 'relay' || remoteType === 'relay') {
+            labelEl.textContent = '☁️ ส่งผ่านเซิร์ฟเวอร์กลาง (Relay)';
+          } else {
+            labelEl.textContent = '🌐 เชื่อมต่อ P2P ผ่านเน็ต (ต่อ Hotspot วงเดียวกันจะเร็วกว่า)';
+          }
+          return;
+        }
+      } catch (_) {}
+      labelEl.textContent = 'พร้อมส่งรูปและไฟล์สลับกันได้ทั้ง 2 เครื่อง';
+    }
+
     function attachConnection(dataConn) {
       conn = dataConn;
 
       conn.on('open', () => {
         setConnStatus(`ห้อง #${currentRoomCode}`, 'connected');
         showToast('เชื่อมต่อ P2P สำเร็จ พร้อมส่งไฟล์แล้ว!');
+        inspectConnectionRoute(conn);
+        setTimeout(() => inspectConnectionRoute(conn), 1500);
       });
 
       conn.on('close', () => {
+        cancelRequested = true;
+        sendingBusy = false;
+        sendQueue = [];
+        el('btnCancelTransfer').classList.add('hidden');
         setConnStatus('การเชื่อมต่อหลุด', 'idle');
         showToast('อีกเครื่องออกจากห้องแล้ว');
       });
 
       conn.on('error', () => {
+        cancelRequested = true;
+        sendingBusy = false;
+        sendQueue = [];
+        el('btnCancelTransfer').classList.add('hidden');
         setConnStatus('เชื่อมต่อไม่สำเร็จ', 'idle');
         showToast('เกิดข้อผิดพลาดในการเชื่อมต่อ');
       });
 
-      conn.on('data', data => {
-        if (!data || typeof data !== 'object') return;
-        if (data.type === 'meta') {
-          incomingMeta = data;
-          incomingChunks = [];
-          incomingBytes = 0;
-          transferStartMs = performance.now();
-          updateProgress(`กำลังรับ: ${data.name}`, 0, data.size);
-        } else if (data.type === 'chunk' && incomingMeta) {
-          incomingChunks.push(data.buf);
-          incomingBytes += data.buf.byteLength || data.buf.length || 0;
-          updateProgress(`กำลังรับ: ${incomingMeta.name}`, incomingBytes, incomingMeta.size);
-        } else if (data.type === 'eof' && incomingMeta) {
-          const blob = new Blob(incomingChunks, { type: incomingMeta.mime || 'application/octet-stream' });
-          const url = URL.createObjectURL(blob);
-          updateProgress(`รับเสร็จแล้ว: ${incomingMeta.name}`, incomingMeta.size, incomingMeta.size);
-          addFileRecord({
-            name: incomingMeta.name,
-            size: incomingMeta.size,
-            direction: 'in',
-            blobUrl: url,
-            mime: incomingMeta.mime
-          });
-          showToast(`ได้รับไฟล์: ${incomingMeta.name}`);
-          incomingMeta = null;
-          incomingChunks = [];
+      conn.on('data', async data => {
+        // Control messages arrive as JSON strings in raw serialization
+        if (typeof data === 'string') {
+          let msg;
+          try { msg = JSON.parse(data); } catch (_) { return; }
+          if (msg.type === 'meta') {
+            incomingMeta = msg;
+            incomingChunks = [];
+            incomingBytes = 0;
+            transferStartMs = performance.now();
+            el('btnCancelTransfer').classList.add('hidden');
+            updateProgress(`กำลังรับ: ${msg.name}`, 0, msg.size);
+          } else if (msg.type === 'cancel') {
+            incomingMeta = null;
+            incomingChunks = [];
+            incomingBytes = 0;
+            el('progressBox').classList.add('hidden');
+            showToast('ผู้ส่งยกเลิกการส่งไฟล์นี้');
+          } else if (msg.type === 'eof' && incomingMeta) {
+            const blob = new Blob(incomingChunks, { type: incomingMeta.mime || 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            updateProgress(`รับเสร็จแล้ว: ${incomingMeta.name}`, incomingMeta.size, incomingMeta.size);
+            addFileRecord({
+              name: incomingMeta.name,
+              size: incomingMeta.size,
+              direction: 'in',
+              blobUrl: url,
+              mime: incomingMeta.mime
+            });
+            showToast(`ได้รับไฟล์: ${incomingMeta.name}`);
+            incomingMeta = null;
+            incomingChunks = [];
+          }
+          return;
         }
+
+        // Binary chunk (ArrayBuffer / Uint8Array / Blob)
+        if (!incomingMeta) return;
+        let chunkBuf = data;
+        if (data instanceof Blob) {
+          chunkBuf = await data.arrayBuffer();
+        }
+        incomingChunks.push(chunkBuf);
+        incomingBytes += chunkBuf.byteLength || chunkBuf.length || 0;
+        updateProgress(`กำลังรับ: ${incomingMeta.name}`, incomingBytes, incomingMeta.size);
       });
     }
 
@@ -531,7 +600,7 @@
 
       peer.on('error', err => {
         if (err.type === 'unavailable-id') {
-          createHostRoom(); // Retry with another 4-digit code
+          createHostRoom();
         } else {
           setConnStatus('เปิดห้องไม่สำเร็จ', 'idle');
           showToast('ต้องมีอินเทอร์เน็ตตอนจับคู่ห้อง (1 วินาทีแรก)');
@@ -555,7 +624,7 @@
       peer.on('open', () => {
         const outgoing = peer.connect(PEER_PREFIX + code, {
           reliable: true,
-          serialization: 'binary'
+          serialization: 'raw'
         });
         attachConnection(outgoing);
       });
@@ -863,74 +932,115 @@
     el('btnPreviewCancel').addEventListener('click', closePhotoPreview);
     el('btnPreviewSend').addEventListener('click', triggerSwipeSend);
 
-    // Chunked File Transfer with WebRTC Backpressure
+    // Chunked File Transfer with Safe Timeout & Cancelable Backpressure
     async function waitBufferLow() {
-      const dc = conn?.dataChannel;
-      if (!dc || dc.bufferedAmount <= MAX_BUFFERED) return;
-      await new Promise(resolve => {
-        const check = () => {
-          if (!dc || dc.bufferedAmount <= MAX_BUFFERED / 2) {
-            resolve();
-          } else {
-            setTimeout(check, 20);
-          }
-        };
-        setTimeout(check, 20);
-      });
+      const startWait = performance.now();
+      while (true) {
+        if (cancelRequested) throw new Error('CANCELLED');
+        const dc = conn?.dataChannel;
+        if (!conn || !conn.open || !dc || dc.readyState !== 'open') {
+          throw new Error('DISCONNECTED');
+        }
+        if (dc.bufferedAmount <= MAX_BUFFERED) return;
+        if (performance.now() - startWait > 10000) {
+          throw new Error('TIMEOUT');
+        }
+        await new Promise(r => setTimeout(r, 25));
+      }
     }
 
-    async function sendQueueItem(item) {
+    el('btnCancelTransfer').addEventListener('click', () => {
+      cancelRequested = true;
+      sendQueue = [];
+      try {
+        if (conn && conn.open) conn.send(JSON.stringify({ type: 'cancel' }));
+      } catch (_) {}
+      el('btnCancelTransfer').classList.add('hidden');
+      el('progressBox').classList.add('hidden');
+      showToast('ยกเลิกการส่งแล้ว');
+    });
+
+    function sendQueueItem(item) {
       if (!isConnected || !conn || !conn.open) {
         showToast('ยังไม่ได้เชื่อมต่อห้อง 4 หลักครับ');
         return;
       }
-      if (sendingBusy) {
-        showToast('กำลังส่งไฟล์ก่อนหน้าอยู่ กรุณารอสักครู่');
-        return;
-      }
-
-      sendingBusy = true;
-      const file = item.file;
       removeQueueItem(item.id, true);
-
-      try {
-        transferStartMs = performance.now();
-        conn.send({
-          type: 'meta',
-          name: file.name,
-          size: file.size,
-          mime: file.type
-        });
-
-        let offset = 0;
-        while (offset < file.size) {
-          await waitBufferLow();
-          const slice = file.slice(offset, offset + CHUNK_SIZE);
-          const buf = await slice.arrayBuffer();
-          conn.send({ type: 'chunk', buf });
-          offset += buf.byteLength;
-          updateProgress(`กำลังส่ง: ${file.name}`, offset, file.size);
-        }
-
-        conn.send({ type: 'eof' });
-        addFileRecord({ name: file.name, size: file.size, direction: 'out', blobUrl: null, mime: file.type });
-        if (item.thumbUrl) URL.revokeObjectURL(item.thumbUrl);
-        showToast(`ส่งไฟล์สำเร็จ: ${file.name}`);
-      } catch (_) {
-        showToast('ส่งไฟล์ไม่สำเร็จ การเชื่อมต่ออาจขาดหาย');
-      } finally {
-        sendingBusy = false;
+      sendQueue.push(item);
+      if (!sendingBusy) {
+        processSendQueue();
+      } else {
+        showToast(`เพิ่มเข้าคิวกำลังส่ง (${sendQueue.length} ไฟล์)`);
       }
     }
 
-    el('btnSendAll').addEventListener('click', async () => {
+    async function processSendQueue() {
+      if (sendingBusy) return;
+      sendingBusy = true;
+
+      try {
+        while (sendQueue.length > 0) {
+          const item = sendQueue.shift();
+          const file = item.file;
+          cancelRequested = false;
+          el('btnCancelTransfer').classList.remove('hidden');
+
+          try {
+            transferStartMs = performance.now();
+            conn.send(JSON.stringify({
+              type: 'meta',
+              name: file.name,
+              size: file.size,
+              mime: file.type
+            }));
+
+            let offset = 0;
+            while (offset < file.size) {
+              await waitBufferLow();
+              const slice = file.slice(offset, offset + CHUNK_SIZE);
+              const buf = await slice.arrayBuffer();
+              conn.send(buf);
+              offset += buf.byteLength;
+              updateProgress(`กำลังส่ง: ${file.name}`, offset, file.size);
+            }
+
+            await waitBufferLow();
+            conn.send(JSON.stringify({ type: 'eof' }));
+            addFileRecord({ name: file.name, size: file.size, direction: 'out', blobUrl: null, mime: file.type });
+            if (item.thumbUrl) URL.revokeObjectURL(item.thumbUrl);
+            showToast(`ส่งไฟล์สำเร็จ: ${file.name}`);
+            // Brief breather between large files so receiver flushes Blob cleanly
+            await new Promise(r => setTimeout(r, 120));
+          } catch (err) {
+            // Put unsent file back into pendingQueue if cancelled/timed out
+            pendingQueue.unshift(item);
+            renderQueue();
+            if (err.message === 'CANCELLED') {
+              showToast('ยกเลิกการส่งแล้ว');
+            } else if (err.message === 'TIMEOUT') {
+              showToast('การส่งสะดุด (Timeout) — กดส่งใหม่อีกครั้งได้เลย');
+            } else {
+              showToast('ส่งไม่สำเร็จ การเชื่อมต่อหลุด');
+              sendQueue = [];
+              break;
+            }
+          }
+        }
+      } finally {
+        sendingBusy = false;
+        cancelRequested = false;
+        el('btnCancelTransfer').classList.add('hidden');
+      }
+    }
+
+    el('btnSendAll').addEventListener('click', () => {
       if (!isConnected) {
         showToast('กรุณาเชื่อมต่อห้อง 4 หลักก่อนส่งครับ');
         return;
       }
       const copy = [...pendingQueue];
       for (const item of copy) {
-        await sendQueueItem(item);
+        sendQueueItem(item);
       }
     });
 
