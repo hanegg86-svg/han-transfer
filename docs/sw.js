@@ -1,4 +1,4 @@
-const CACHE_NAME = 'han-transfer-v3';
+const CACHE_NAME = 'han-transfer-v4';
 const ASSETS = [
   './',
   './index.html',

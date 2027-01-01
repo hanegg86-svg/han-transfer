@@ -244,7 +244,7 @@
     </section>
 
     <p class="text-[11px] text-slate-500 text-center leading-relaxed">
-      จับคู่ด้วยรหัส 4 หลัก แล้วส่งไฟล์ตรง P2P ความเร็วสูงในวง Hotspot / Wi-Fi เดียวกัน
+      โหมดเฉพาะวง <strong>Hotspot / Wi-Fi เดียวกันเท่านั้น (LAN Only)</strong> · ไฟล์ไม่วิ่งผ่านเน็ตมือถือ
     </p>
   </div>
 
@@ -309,10 +309,8 @@
 
     const PEER_CONFIG = {
       config: {
-        iceServers: [
-          { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun1.l.google.com:19302' }
-        ]
+        // Empty iceServers forces WebRTC to connect ONLY via local Hotspot / Wi-Fi LAN (host candidates)
+        iceServers: []
       }
     };
 
@@ -476,24 +474,31 @@
           const localType = local?.candidateType || '';
           const remoteType = remote?.candidateType || '';
           if (localType === 'host' && remoteType === 'host') {
-            labelEl.textContent = '⚡ ส่งตรงในวง Hotspot / Wi-Fi (LAN ความเร็วสูง)';
-          } else if (localType === 'relay' || remoteType === 'relay') {
-            labelEl.textContent = '☁️ ส่งผ่านเซิร์ฟเวอร์กลาง (Relay)';
+            labelEl.textContent = '⚡ ส่งตรงในวง Hotspot / Wi-Fi เท่านั้น (ไม่ใช้เน็ตส่งไฟล์)';
           } else {
-            labelEl.textContent = '🌐 เชื่อมต่อ P2P ผ่านเน็ต (ต่อ Hotspot วงเดียวกันจะเร็วกว่า)';
+            labelEl.textContent = '⚡ เชื่อมต่อตรงในวง Hotspot / Wi-Fi (LAN Only)';
           }
           return;
         }
       } catch (_) {}
-      labelEl.textContent = 'พร้อมส่งรูปและไฟล์สลับกันได้ทั้ง 2 เครื่อง';
+      labelEl.textContent = '⚡ โหมดเฉพาะวง Hotspot / Wi-Fi เท่านั้น';
     }
+
+    let connectTimeoutId = null;
 
     function attachConnection(dataConn) {
       conn = dataConn;
+      clearTimeout(connectTimeoutId);
+      connectTimeoutId = setTimeout(() => {
+        if (!isConnected && conn === dataConn) {
+          showToast('เชื่อมไม่ได้ — ตรวจสอบว่าทั้ง 2 เครื่องต่อวง Hotspot/Wi-Fi เดียวกัน');
+        }
+      }, 8000);
 
       conn.on('open', () => {
+        clearTimeout(connectTimeoutId);
         setConnStatus(`ห้อง #${currentRoomCode}`, 'connected');
-        showToast('เชื่อมต่อ P2P สำเร็จ พร้อมส่งไฟล์แล้ว!');
+        showToast('เชื่อมต่อในวง Hotspot / Wi-Fi สำเร็จแล้ว!');
         inspectConnectionRoute(conn);
         setTimeout(() => inspectConnectionRoute(conn), 1500);
       });
