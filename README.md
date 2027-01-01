@@ -1,6 +1,8 @@
 # han-transfer (Hotspot Share)
 
-แอป Flutter สำหรับรับ-ส่งไฟล์ความเร็วสูงระหว่างมือถือผ่านวง **Personal Hotspot / Local Wi-Fi** โดยไม่ต้องใช้อินเทอร์เน็ต รองรับทั้ง Android และ iOS
+แอปสำหรับรับ-ส่งไฟล์ความเร็วสูงระหว่างมือถือผ่านวง **Personal Hotspot / Local Wi-Fi** มีทั้งเวอร์ชัน **Web App (HTML + QR Code)** และ **Flutter App (Android / iOS)**
+
+- 🌐 **ใช้งานเวอร์ชันเว็บทันที (GitHub Pages):** https://hanegg86-svg.github.io/han-transfer/ (ไฟล์ [docs/index.html](docs/index.html) — ใช้ WebRTC P2P + สแกน QR Code แลก Offer/Answer ไม่ต้องลงแอป)
 
 ## ฟีเจอร์หลัก
 - **โหมดส่งไฟล์ (Host / Local HTTP Server):**
