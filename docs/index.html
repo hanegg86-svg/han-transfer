@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Han Transfer — ส่งไฟล์ P2P ผ่าน Hotspot</title>
+  <title>Han Transfer — ส่งไฟล์ P2P ด้วยรหัส 4 หลัก</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#070b14" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -12,6 +12,7 @@
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
@@ -31,12 +32,11 @@
       -webkit-backdrop-filter: blur(16px);
       border: 1px solid rgba(148, 163, 184, 0.14);
     }
-    #offerQrBox img, #offerQrBox canvas,
-    #answerQrBox img, #answerQrBox canvas {
+    #roomQrBox img, #roomQrBox canvas {
       margin: 0 auto;
       max-width: 100%;
       height: auto !important;
-      border-radius: 14px;
+      border-radius: 12px;
     }
     @keyframes floatUp {
       0%, 100% { transform: translateY(0); opacity: 0.75; }
@@ -60,7 +60,7 @@
         <img src="./icons/icon-192.png" alt="Han Transfer" class="w-10 h-10 rounded-2xl shadow-lg shadow-sky-500/20 border border-sky-400/25 shrink-0" />
         <div class="min-w-0">
           <h1 class="text-base font-bold tracking-tight truncate">Han Transfer</h1>
-          <p class="text-xs text-slate-400 truncate">ส่งไฟล์ P2P ความเร็วสูงในวง Hotspot</p>
+          <p class="text-xs text-slate-400 truncate">ส่งรูปและไฟล์ P2P ด้วยรหัส 4 หลัก</p>
         </div>
       </div>
 
@@ -70,7 +70,7 @@
       </div>
     </header>
 
-    <!-- Connected Mini Banner (replaces handshake card once connected) -->
+    <!-- Connected Mini Banner (replaces room card once connected) -->
     <div id="connectedBanner" class="hidden glass rounded-2xl px-4 py-3 flex items-center justify-between gap-3 border-emerald-500/30 bg-emerald-500/10">
       <div class="flex items-center gap-2.5 min-w-0">
         <span class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
@@ -79,154 +79,111 @@
           </svg>
         </span>
         <div class="min-w-0">
-          <div class="text-xs font-bold text-emerald-300">เชื่อมต่อ P2P สำเร็จแล้ว</div>
+          <div id="connectedRoomLabel" class="text-xs font-bold text-emerald-300">เชื่อมต่อห้องสำเร็จแล้ว</div>
           <div class="text-[11px] text-emerald-200/75 truncate">พร้อมส่งรูปและไฟล์สลับกันได้ทั้ง 2 เครื่อง</div>
         </div>
       </div>
       <button id="btnDisconnect" class="px-3 py-1.5 rounded-xl bg-slate-900/70 hover:bg-slate-800 text-xs text-slate-300 border border-slate-700 shrink-0">
-        ตัดการเชื่อมต่อ
+        ออกห้อง
       </button>
     </div>
 
-    <!-- Connection Handshake Card -->
-    <section id="handshakeWrapper" class="space-y-3">
+    <!-- 4-Digit Room Connection Card -->
+    <section id="connectWrapper" class="space-y-3">
       <!-- Segmented Mode Switch -->
       <div class="glass p-1.5 rounded-2xl grid grid-cols-2 gap-1.5 text-xs font-semibold">
-        <button id="tabSender" class="py-2.5 px-3 rounded-xl bg-sky-500 text-slate-950 shadow-md shadow-sky-500/20 transition flex items-center justify-center gap-1.5">
+        <button id="tabHost" class="py-2.5 px-3 rounded-xl bg-sky-500 text-slate-950 shadow-md shadow-sky-500/20 transition flex items-center justify-center gap-1.5">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
           </svg>
-          เครื่องที่ 1 (สร้าง QR)
+          สร้างห้อง (รับรหัส)
         </button>
-        <button id="tabReceiver" class="py-2.5 px-3 rounded-xl text-slate-400 hover:text-slate-100 transition flex items-center justify-center gap-1.5">
+        <button id="tabJoin" class="py-2.5 px-3 rounded-xl text-slate-400 hover:text-slate-100 transition flex items-center justify-center gap-1.5">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"/>
-            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244"/>
           </svg>
-          เครื่องที่ 2 (สแกนเข้า)
+          เข้าห้อง (กรอก 4 หลัก)
         </button>
       </div>
 
-      <!-- Handshake Steps Container -->
-      <div class="glass rounded-3xl p-5 space-y-5">
-        <!-- SENDER FLOW -->
-        <div id="senderFlow" class="space-y-5">
-          <!-- Step 1 -->
-          <div class="space-y-3">
-            <div class="flex items-start gap-3">
-              <span class="w-6 h-6 rounded-full bg-sky-500/20 text-sky-400 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
-              <div class="flex-1">
-                <h2 class="text-sm font-bold text-white">สร้าง QR เพื่อจับคู่เครื่อง</h2>
-                <p class="text-xs text-slate-400 mt-0.5">กดปุ่มด้านล่าง แล้วให้เครื่องที่ 2 สแกน QR นี้</p>
-              </div>
-            </div>
-            <button id="btnCreateOffer" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 active:scale-[0.99] text-slate-950 font-bold text-sm shadow-lg shadow-sky-500/20 transition">
-              สร้าง QR เชื่อมต่อ
-            </button>
-
-            <div id="offerQrWrapper" class="hidden flex flex-col items-center gap-2.5 p-4 rounded-2xl bg-white text-slate-900 shadow-xl">
-              <div id="offerQrBox"></div>
-              <span class="text-xs font-semibold text-slate-600">ให้เครื่องที่ 2 สแกน QR นี้</span>
-            </div>
+      <div class="glass rounded-3xl p-5">
+        <!-- HOST FLOW -->
+        <div id="hostFlow" class="space-y-4">
+          <div class="text-center space-y-1">
+            <h2 class="text-sm font-bold text-white">สร้างห้องส่งไฟล์ใน 1 แตะ</h2>
+            <p class="text-xs text-slate-400">นำรหัส 4 หลักไปกรอก หรือใช้กล้องมือถืออีกเครื่องสแกน QR ได้เลย</p>
           </div>
 
-          <div class="border-t border-slate-800/80"></div>
+          <button id="btnCreateRoom" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 active:scale-[0.99] text-slate-950 font-bold text-sm shadow-lg shadow-sky-500/20 transition">
+            สร้างห้อง (สุ่มรหัส 4 หลัก)
+          </button>
 
-          <!-- Step 2 -->
-          <div class="space-y-3">
-            <div class="flex items-start gap-3">
-              <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
-              <div class="flex-1">
-                <h2 class="text-sm font-bold text-white">สแกน QR ตอบกลับจากเครื่องที่ 2</h2>
-                <p class="text-xs text-slate-400 mt-0.5">สแกนเสร็จแล้วจะเชื่อมต่ออัตโนมัติทันที</p>
+          <!-- Generated Room Code + Large Simple QR -->
+          <div id="roomReadyBox" class="hidden space-y-4 pt-2">
+            <div class="p-4 rounded-2xl bg-slate-950/80 border border-sky-500/30 text-center space-y-2">
+              <div class="text-xs text-slate-400">รหัสห้อง 4 หลักของเครื่องนี้</div>
+              <div id="roomCodeDisplay" class="text-4xl font-mono font-extrabold tracking-[0.3em] text-sky-400 pl-[0.3em]">----</div>
+              <div class="flex items-center justify-center gap-2 pt-1">
+                <button id="btnCopyLink" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 font-semibold">
+                  คัดลอกลิงก์เข้าห้อง
+                </button>
+                <button id="btnNewRoom" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">
+                  สุ่มรหัสใหม่
+                </button>
               </div>
             </div>
-            <button id="btnScanAnswer" class="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 3.75H6A2.25 2.25 0 003.75 6v1.5M16.5 3.75H18A2.25 2.25 0 0120.25 6v1.5m0 9V18A2.25 2.25 0 0118 20.25h-1.5m-9 0H6A2.25 2.25 0 013.75 18v-1.5"/>
-              </svg>
-              เปิดกล้องสแกน QR ตอบกลับ
-            </button>
+
+            <div class="flex flex-col items-center gap-2 p-4 rounded-2xl bg-white text-slate-900 shadow-xl">
+              <div id="roomQrBox"></div>
+              <span class="text-xs font-semibold text-slate-600">QR จุดใหญ่สแกนง่าย — ใช้กล้องมือถือธรรมดาสแกนได้เลย</span>
+            </div>
           </div>
-
-          <!-- Subtle Advanced Text Fallback -->
-          <details class="pt-1">
-            <summary class="text-xs text-slate-500 hover:text-slate-300 cursor-pointer text-center list-none">
-              ใช้โค้ดข้อความแทน QR (ตัวเลือกเสริม) ▾
-            </summary>
-            <div class="mt-3 p-3 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-3 text-xs">
-              <div class="space-y-1.5">
-                <div class="flex justify-between items-center">
-                  <span class="text-slate-400">โค้ดเครื่องที่ 1 (Offer)</span>
-                  <button id="btnCopyOffer" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200">คัดลอก</button>
-                </div>
-                <textarea id="offerOut" rows="2" readonly placeholder="กดสร้าง QR ก่อน..." class="w-full p-2 rounded-xl bg-slate-900 border border-slate-800 font-mono text-[11px]"></textarea>
-              </div>
-              <div class="space-y-1.5">
-                <span class="text-slate-400">วางโค้ดตอบกลับ (Answer)</span>
-                <textarea id="answerIn" rows="2" placeholder="วางโค้ดจากเครื่องที่ 2..." class="w-full p-2 rounded-xl bg-slate-900 border border-slate-800 font-mono text-[11px]"></textarea>
-                <button id="btnAcceptAnswer" class="w-full py-2 rounded-xl bg-sky-500 text-slate-950 font-semibold">ยืนยันเชื่อมต่อ</button>
-              </div>
-            </div>
-          </details>
         </div>
 
-        <!-- RECEIVER FLOW -->
-        <div id="receiverFlow" class="hidden space-y-5">
-          <div class="space-y-3">
-            <div class="flex items-start gap-3">
-              <span class="w-6 h-6 rounded-full bg-sky-500/20 text-sky-400 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
-              <div class="flex-1">
-                <h2 class="text-sm font-bold text-white">สแกน QR จากเครื่องที่ 1</h2>
-                <p class="text-xs text-slate-400 mt-0.5">สแกนเสร็จ ระบบจะสร้าง QR ตอบกลับให้ทันที</p>
-              </div>
-            </div>
-            <button id="btnScanOffer" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-500 hover:brightness-110 active:scale-[0.99] text-slate-950 font-bold text-sm shadow-lg shadow-sky-500/20 transition flex items-center justify-center gap-2">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 3.75H6A2.25 2.25 0 003.75 6v1.5M16.5 3.75H18A2.25 2.25 0 0120.25 6v1.5m0 9V18A2.25 2.25 0 0118 20.25h-1.5m-9 0H6A2.25 2.25 0 013.75 18v-1.5"/>
-              </svg>
-              เปิดกล้องสแกน QR
-            </button>
+        <!-- JOIN FLOW -->
+        <div id="joinFlow" class="hidden space-y-4">
+          <div class="text-center space-y-1">
+            <h2 class="text-sm font-bold text-white">กรอกรหัสห้อง 4 หลัก</h2>
+            <p class="text-xs text-slate-400">ดูตัวเลข 4 หลักจากหน้าจอเครื่องที่ 1 แล้วกดเชื่อมต่อ</p>
           </div>
 
-          <div id="answerQrWrapper" class="hidden flex flex-col items-center gap-2.5 p-4 rounded-2xl bg-white text-slate-900 shadow-xl">
-            <div id="answerQrBox"></div>
-            <span class="text-xs font-semibold text-slate-600">ให้เครื่องที่ 1 สแกน QR นี้เพื่อเริ่มส่งไฟล์</span>
+          <input
+            id="joinCodeInput"
+            type="tel"
+            inputmode="numeric"
+            maxlength="4"
+            placeholder="0000"
+            class="w-full py-4 text-center text-3xl font-mono font-extrabold tracking-[0.35em] pl-[0.35em] rounded-2xl bg-slate-950/90 border border-slate-700 focus:border-sky-400 focus:outline-none text-white placeholder-slate-700"
+          />
+
+          <button id="btnJoinRoom" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:brightness-110 active:scale-[0.99] text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition">
+            เชื่อมต่อห้องทันที
+          </button>
+
+          <div class="flex items-center gap-3 text-xs text-slate-500">
+            <div class="flex-1 h-px bg-slate-800"></div>
+            <span>หรือ</span>
+            <div class="flex-1 h-px bg-slate-800"></div>
           </div>
 
-          <details class="pt-1">
-            <summary class="text-xs text-slate-500 hover:text-slate-300 cursor-pointer text-center list-none">
-              ใช้โค้ดข้อความแทน QR (ตัวเลือกเสริม) ▾
-            </summary>
-            <div class="mt-3 p-3 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-3 text-xs">
-              <div class="space-y-1.5">
-                <span class="text-slate-400">วางโค้ดจากเครื่องที่ 1 (Offer)</span>
-                <textarea id="offerIn" rows="2" placeholder="วางโค้ด Offer..." class="w-full p-2 rounded-xl bg-slate-900 border border-slate-800 font-mono text-[11px]"></textarea>
-                <button id="btnCreateAnswer" class="w-full py-2 rounded-xl bg-sky-500 text-slate-950 font-semibold">สร้าง QR ตอบกลับ</button>
-              </div>
-              <div class="space-y-1.5">
-                <div class="flex justify-between items-center">
-                  <span class="text-slate-400">โค้ดตอบกลับ (Answer)</span>
-                  <button id="btnCopyAnswer" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200">คัดลอก</button>
-                </div>
-                <textarea id="answerOut" rows="2" readonly placeholder="โค้ด Answer จะแสดงที่นี่..." class="w-full p-2 rounded-xl bg-slate-900 border border-slate-800 font-mono text-[11px]"></textarea>
-              </div>
-            </div>
-          </details>
+          <button id="btnScanRoomQr" class="w-full py-3 rounded-2xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 transition">
+            <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 3.75H6A2.25 2.25 0 003.75 6v1.5M16.5 3.75H18A2.25 2.25 0 0120.25 6v1.5m0 9V18A2.25 2.25 0 0118 20.25h-1.5m-9 0H6A2.25 2.25 0 013.75 18v-1.5"/>
+            </svg>
+            สแกน QR รหัสห้องด้วยกล้อง
+          </button>
         </div>
       </div>
     </section>
 
     <!-- File Picker & Staging Queue Section -->
     <section class="glass rounded-3xl p-5 space-y-4">
-      <div class="flex items-center justify-between gap-2">
-        <div>
-          <h2 class="text-sm font-bold text-white">ส่งรูปภาพและไฟล์</h2>
-          <p class="text-xs text-slate-400">เลือกรูปเพื่อพรีวิวแล้ว <strong>ปัดขึ้นเพื่อส่ง</strong> ได้เลย</p>
-        </div>
+      <div>
+        <h2 class="text-sm font-bold text-white">ส่งรูปภาพและไฟล์</h2>
+        <p class="text-xs text-slate-400">เลือกรูปเพื่อพรีวิวแล้ว <strong>ปัดขึ้นเพื่อส่ง</strong> ได้เลย</p>
       </div>
 
-      <!-- Big Dual Picker Buttons -->
+      <!-- Dual Picker Buttons -->
       <div class="grid grid-cols-2 gap-2.5">
         <label class="cursor-pointer py-3.5 px-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 font-semibold text-xs flex flex-col items-center justify-center gap-1.5 transition active:scale-[0.98]">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -245,7 +202,7 @@
         </label>
       </div>
 
-      <!-- Pending Queue (Ready to Preview / Send) -->
+      <!-- Pending Queue -->
       <div id="queueSection" class="hidden space-y-2.5 pt-2 border-t border-slate-800/80">
         <div class="flex items-center justify-between gap-2">
           <span id="queueTitle" class="text-xs font-bold text-slate-300">คิวรอส่ง (0)</span>
@@ -282,39 +239,35 @@
     </section>
 
     <p class="text-[11px] text-slate-500 text-center leading-relaxed">
-      เชื่อมต่อทั้ง 2 เครื่องในวง Hotspot / Wi-Fi เดียวกัน · ไฟล์วิ่งตรง P2P ไม่ผ่านเซิร์ฟเวอร์กลาง
+      จับคู่ด้วยรหัส 4 หลัก แล้วส่งไฟล์ตรง P2P ความเร็วสูงในวง Hotspot / Wi-Fi เดียวกัน
     </p>
   </div>
 
-  <!-- Toast Notification -->
+  <!-- Toast -->
   <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-slate-700 text-xs font-semibold text-white shadow-2xl opacity-0 transition-opacity duration-200 whitespace-nowrap"></div>
 
   <!-- Camera QR Scanner Modal -->
   <div id="scannerModal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-md rounded-3xl bg-slate-900 border border-slate-700 p-4 space-y-3">
       <div class="flex items-center justify-between">
-        <h3 id="scannerTitle" class="text-sm font-bold">สแกน QR Code</h3>
+        <h3 class="text-sm font-bold">สแกน QR รหัสห้อง</h3>
         <button id="btnCloseScanner" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold">✕ ปิด</button>
       </div>
       <div id="qrReader" class="w-full overflow-hidden rounded-2xl bg-black"></div>
-      <p id="scannerHint" class="text-xs text-center text-slate-400">เล็งกล้องไปที่ QR Code บนหน้าจออีกเครื่อง</p>
+      <p id="scannerHint" class="text-xs text-center text-slate-400">เล็งกล้องไปที่ QR Code บนหน้าจอเครื่องที่ 1</p>
     </div>
   </div>
 
   <!-- Full-Screen Swipe-Up-to-Send Photo Preview Modal -->
   <div id="previewModal" class="hidden fixed inset-0 z-50 bg-black/92 backdrop-blur-md flex flex-col justify-between p-4 select-none overflow-hidden">
-    <!-- Top Bar -->
     <div class="flex items-center justify-between gap-3 z-10">
       <div class="min-w-0">
         <div id="previewName" class="text-sm font-bold text-white truncate">photo.jpg</div>
         <div id="previewMeta" class="text-xs text-slate-400">1.2 MB</div>
       </div>
-      <button id="btnClosePreview" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0">
-        ✕
-      </button>
+      <button id="btnClosePreview" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0">✕</button>
     </div>
 
-    <!-- Upward Send Glow Indicator -->
     <div id="swipeHintTop" class="flex flex-col items-center gap-1 py-2 transition-all duration-150">
       <div class="animate-float-up inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs font-bold">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -324,14 +277,12 @@
       </div>
     </div>
 
-    <!-- Swipeable Image Card -->
     <div class="flex-1 flex items-center justify-center relative min-h-0 my-2">
       <div id="swipeCard" class="swipe-card relative max-h-full max-w-full flex items-center justify-center">
         <img id="previewImg" src="" alt="Preview" draggable="false" class="max-h-[60vh] max-w-full object-contain rounded-2xl shadow-2xl border border-white/15" />
       </div>
     </div>
 
-    <!-- Bottom Action Bar (Fallback Tap Buttons) -->
     <div class="flex items-center gap-2.5 pt-2 z-10 max-w-md w-full mx-auto">
       <button id="btnPreviewCancel" class="flex-1 py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-slate-200 text-xs font-bold">
         ยกเลิก
@@ -347,20 +298,29 @@
 
   <script>
   (() => {
+    const PEER_PREFIX = 'han-transfer-room-';
     const CHUNK_SIZE = 64 * 1024;
     const MAX_BUFFERED = 4 * 1024 * 1024;
 
-    let pc = null;
-    let dc = null;
+    const PEER_CONFIG = {
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      }
+    };
+
+    let peer = null;
+    let conn = null;
+    let currentRoomCode = null;
     let html5QrScanner = null;
     let isConnected = false;
     let sendingBusy = false;
 
-    // Staging queue: [{ id, file, isImage, thumbUrl }]
     let pendingQueue = [];
-    let activePreview = null; // { mode: 'queue'|'received', item, url, name, size }
+    let activePreview = null;
 
-    // Incoming file state
     let incomingMeta = null;
     let incomingChunks = [];
     let incomingBytes = 0;
@@ -378,7 +338,7 @@
       toastTimer = setTimeout(() => {
         t.classList.remove('opacity-100');
         t.classList.add('opacity-0');
-      }, 2400);
+      }, 2600);
     }
 
     function formatBytes(bytes) {
@@ -398,22 +358,25 @@
       const badge = el('connBadge');
       const dot = el('connDot');
       el('connText').textContent = text;
-
       isConnected = state === 'connected';
+
       if (state === 'connected') {
         badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 shrink-0';
         dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-        el('handshakeWrapper').classList.add('hidden');
+        el('connectWrapper').classList.add('hidden');
         el('connectedBanner').classList.remove('hidden');
+        if (currentRoomCode) {
+          el('connectedRoomLabel').textContent = `เชื่อมต่อห้อง #${currentRoomCode} สำเร็จแล้ว`;
+        }
       } else if (state === 'waiting') {
         badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-500/15 border border-amber-500/35 text-amber-300 shrink-0';
         dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
-        el('handshakeWrapper').classList.remove('hidden');
+        el('connectWrapper').classList.remove('hidden');
         el('connectedBanner').classList.add('hidden');
       } else {
         badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900/90 border border-slate-700/80 text-slate-400 shrink-0';
         dot.className = 'w-2 h-2 rounded-full bg-slate-500';
-        el('handshakeWrapper').classList.remove('hidden');
+        el('connectWrapper').classList.remove('hidden');
         el('connectedBanner').classList.add('hidden');
       }
     }
@@ -471,6 +434,221 @@
     }
 
     // =========================================================================
+    // PEERJS 4-DIGIT ROOM CONNECTION
+    // =========================================================================
+    function cleanupPeer() {
+      if (conn) {
+        try { conn.close(); } catch (_) {}
+        conn = null;
+      }
+      if (peer) {
+        try { peer.destroy(); } catch (_) {}
+        peer = null;
+      }
+    }
+
+    function attachConnection(dataConn) {
+      conn = dataConn;
+
+      conn.on('open', () => {
+        setConnStatus(`ห้อง #${currentRoomCode}`, 'connected');
+        showToast('เชื่อมต่อ P2P สำเร็จ พร้อมส่งไฟล์แล้ว!');
+      });
+
+      conn.on('close', () => {
+        setConnStatus('การเชื่อมต่อหลุด', 'idle');
+        showToast('อีกเครื่องออกจากห้องแล้ว');
+      });
+
+      conn.on('error', () => {
+        setConnStatus('เชื่อมต่อไม่สำเร็จ', 'idle');
+        showToast('เกิดข้อผิดพลาดในการเชื่อมต่อ');
+      });
+
+      conn.on('data', data => {
+        if (!data || typeof data !== 'object') return;
+        if (data.type === 'meta') {
+          incomingMeta = data;
+          incomingChunks = [];
+          incomingBytes = 0;
+          transferStartMs = performance.now();
+          updateProgress(`กำลังรับ: ${data.name}`, 0, data.size);
+        } else if (data.type === 'chunk' && incomingMeta) {
+          incomingChunks.push(data.buf);
+          incomingBytes += data.buf.byteLength || data.buf.length || 0;
+          updateProgress(`กำลังรับ: ${incomingMeta.name}`, incomingBytes, incomingMeta.size);
+        } else if (data.type === 'eof' && incomingMeta) {
+          const blob = new Blob(incomingChunks, { type: incomingMeta.mime || 'application/octet-stream' });
+          const url = URL.createObjectURL(blob);
+          updateProgress(`รับเสร็จแล้ว: ${incomingMeta.name}`, incomingMeta.size, incomingMeta.size);
+          addFileRecord({
+            name: incomingMeta.name,
+            size: incomingMeta.size,
+            direction: 'in',
+            blobUrl: url,
+            mime: incomingMeta.mime
+          });
+          showToast(`ได้รับไฟล์: ${incomingMeta.name}`);
+          incomingMeta = null;
+          incomingChunks = [];
+        }
+      });
+    }
+
+    function getJoinUrl(code) {
+      const base = window.location.origin + window.location.pathname;
+      return `${base}?join=${code}`;
+    }
+
+    function createHostRoom() {
+      cleanupPeer();
+      const code = String(1000 + Math.floor(Math.random() * 9000));
+      currentRoomCode = code;
+      setConnStatus('กำลังเปิดห้อง...', 'waiting');
+
+      peer = new Peer(PEER_PREFIX + code, PEER_CONFIG);
+
+      peer.on('open', () => {
+        el('roomCodeDisplay').textContent = code;
+        el('roomReadyBox').classList.remove('hidden');
+        const qrBox = el('roomQrBox');
+        qrBox.innerHTML = '';
+        new QRCode(qrBox, {
+          text: getJoinUrl(code),
+          width: 190,
+          height: 190,
+          colorDark: '#000000',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+        setConnStatus(`รอเข้าห้อง #${code}`, 'waiting');
+        showToast(`เปิดห้อง #${code} แล้ว`);
+      });
+
+      peer.on('connection', incomingConn => {
+        attachConnection(incomingConn);
+      });
+
+      peer.on('error', err => {
+        if (err.type === 'unavailable-id') {
+          createHostRoom(); // Retry with another 4-digit code
+        } else {
+          setConnStatus('เปิดห้องไม่สำเร็จ', 'idle');
+          showToast('ต้องมีอินเทอร์เน็ตตอนจับคู่ห้อง (1 วินาทีแรก)');
+        }
+      });
+    }
+
+    function joinRoomByCode(rawCode) {
+      const code = String(rawCode || '').replace(/\D/g, '').slice(0, 4);
+      if (code.length !== 4) {
+        showToast('กรุณากรอกรหัสห้องให้ครบ 4 หลัก');
+        return;
+      }
+      cleanupPeer();
+      currentRoomCode = code;
+      el('joinCodeInput').value = code;
+      setConnStatus(`กำลังเข้าห้อง #${code}...`, 'waiting');
+
+      peer = new Peer(undefined, PEER_CONFIG);
+
+      peer.on('open', () => {
+        const outgoing = peer.connect(PEER_PREFIX + code, {
+          reliable: true,
+          serialization: 'binary'
+        });
+        attachConnection(outgoing);
+      });
+
+      peer.on('error', err => {
+        setConnStatus('ไม่พบห้องนี้', 'idle');
+        if (err.type === 'peer-unavailable') {
+          showToast(`ไม่พบห้อง #${code} — ตรวจสอบว่าเครื่องที่ 1 กดสร้างห้องแล้ว`);
+        } else {
+          showToast('เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่');
+        }
+      });
+    }
+
+    // Mode Tabs
+    function switchToHostTab() {
+      el('hostFlow').classList.remove('hidden');
+      el('joinFlow').classList.add('hidden');
+      el('tabHost').className = 'py-2.5 px-3 rounded-xl bg-sky-500 text-slate-950 shadow-md shadow-sky-500/20 transition flex items-center justify-center gap-1.5';
+      el('tabJoin').className = 'py-2.5 px-3 rounded-xl text-slate-400 hover:text-slate-100 transition flex items-center justify-center gap-1.5';
+    }
+
+    function switchToJoinTab() {
+      el('joinFlow').classList.remove('hidden');
+      el('hostFlow').classList.add('hidden');
+      el('tabJoin').className = 'py-2.5 px-3 rounded-xl bg-sky-500 text-slate-950 shadow-md shadow-sky-500/20 transition flex items-center justify-center gap-1.5';
+      el('tabHost').className = 'py-2.5 px-3 rounded-xl text-slate-400 hover:text-slate-100 transition flex items-center justify-center gap-1.5';
+    }
+
+    el('tabHost').addEventListener('click', switchToHostTab);
+    el('tabJoin').addEventListener('click', switchToJoinTab);
+
+    el('btnCreateRoom').addEventListener('click', createHostRoom);
+    el('btnNewRoom').addEventListener('click', createHostRoom);
+    el('btnCopyLink').addEventListener('click', () => {
+      if (!currentRoomCode) return;
+      navigator.clipboard?.writeText(getJoinUrl(currentRoomCode));
+      showToast(`คัดลอกลิงก์ห้อง #${currentRoomCode} แล้ว`);
+    });
+
+    el('btnJoinRoom').addEventListener('click', () => joinRoomByCode(el('joinCodeInput').value));
+    el('joinCodeInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') joinRoomByCode(el('joinCodeInput').value);
+    });
+
+    el('btnDisconnect').addEventListener('click', () => {
+      cleanupPeer();
+      currentRoomCode = null;
+      el('roomReadyBox').classList.add('hidden');
+      setConnStatus('ยังไม่เชื่อมต่อ', 'idle');
+      showToast('ออกจากห้องแล้ว');
+    });
+
+    // Camera QR Scanner (reads short ?join=XXXX URL or 4-digit code)
+    async function openScanner() {
+      el('scannerHint').textContent = 'เล็งกล้องไปที่ QR Code บนหน้าจอเครื่องที่ 1';
+      el('scannerModal').classList.remove('hidden');
+      html5QrScanner = new Html5Qrcode('qrReader');
+      try {
+        await html5QrScanner.start(
+          { facingMode: 'environment' },
+          { fps: 12, qrbox: { width: 220, height: 220 } },
+          async decodedText => {
+            await closeScanner();
+            const match = decodedText.match(/join=(\d{4})/) || decodedText.match(/\b(\d{4})\b/);
+            if (match) {
+              joinRoomByCode(match[1]);
+            } else {
+              showToast('ไม่พบรหัสห้อง 4 หลักใน QR นี้');
+            }
+          },
+          () => {}
+        );
+      } catch (_) {
+        el('scannerHint').textContent = 'ไม่สามารถเปิดกล้องได้ กรุณาพิมพ์รหัส 4 หลักแทน';
+      }
+    }
+
+    async function closeScanner() {
+      if (html5QrScanner) {
+        try {
+          if (html5QrScanner.isScanning) await html5QrScanner.stop();
+          html5QrScanner.clear();
+        } catch (_) {}
+        html5QrScanner = null;
+      }
+      el('scannerModal').classList.add('hidden');
+    }
+
+    el('btnScanRoomQr').addEventListener('click', openScanner);
+    el('btnCloseScanner').addEventListener('click', closeScanner);
+
+    // =========================================================================
     // STAGING QUEUE & SWIPE-UP PHOTO PREVIEW
     // =========================================================================
     function addFilesToQueue(fileListObj) {
@@ -490,7 +668,6 @@
       pendingQueue.push(...addedItems);
       renderQueue();
 
-      // If user picked a single photo, open Preview immediately for delightful UX!
       if (addedItems.length === 1 && addedItems[0].isImage) {
         openPhotoPreview({
           mode: 'queue',
@@ -570,7 +747,7 @@
       renderQueue();
     }
 
-    // Photo Preview Modal + Swipe-Up-to-Send Physics
+    // Swipe-Up Photo Preview Modal
     const swipeCard = el('swipeCard');
     let dragStartY = 0;
     let dragStartTime = 0;
@@ -590,7 +767,6 @@
       el('previewName').textContent = info.name;
       el('previewMeta').textContent = formatBytes(info.size);
 
-      // Show resolution once image loads
       el('previewImg').onload = () => {
         const img = el('previewImg');
         if (img.naturalWidth && activePreview) {
@@ -601,7 +777,7 @@
       const canSend = info.mode === 'queue';
       el('swipeHintTop').classList.toggle('hidden', !canSend);
       el('btnPreviewSend').classList.toggle('hidden', !canSend);
-      el('btnPreviewSendLabel').textContent = isConnected ? 'ส่งรูปนี้เลย ↑' : 'เชื่อมต่อก่อนส่ง';
+      el('btnPreviewSendLabel').textContent = isConnected ? 'ส่งรูปนี้เลย ↑' : 'เชื่อมต่อห้องก่อนส่ง';
 
       resetSwipeCardTransform(false);
       el('previewModal').classList.remove('hidden');
@@ -614,20 +790,18 @@
 
     async function triggerSwipeSend() {
       if (!activePreview || activePreview.mode !== 'queue') return;
-      if (!isConnected || !dc || dc.readyState !== 'open') {
+      if (!isConnected || !conn || !conn.open) {
         resetSwipeCardTransform(true);
-        showToast('กรุณาเชื่อมต่อ 2 เครื่องด้วย QR ก่อนส่งรูปครับ');
+        showToast('กรุณาเชื่อมต่อห้อง 4 หลักก่อนส่งรูปครับ');
         return;
       }
 
       const itemToSend = activePreview.item;
-      // Fly the photo card smoothly upward out of screen!
       swipeCard.style.transition = 'transform 0.32s cubic-bezier(0.4, 0, 1, 1), opacity 0.28s ease';
       swipeCard.style.transform = 'translateY(-110vh) scale(0.82)';
       swipeCard.style.opacity = '0';
 
       setTimeout(async () => {
-        // Find next image in queue before removing current
         const nextImg = pendingQueue.find(i => i.id !== itemToSend.id && i.isImage);
         if (nextImg) {
           openPhotoPreview({
@@ -657,22 +831,16 @@
     swipeCard.addEventListener('pointermove', e => {
       if (!isDraggingCard) return;
       currentDy = e.clientY - dragStartY;
-
-      // Only allow upward drag if in sendable queue mode; downward drag closes preview
-      if (activePreview?.mode !== 'queue' && currentDy < 0) {
-        currentDy = currentDy * 0.2;
-      }
+      if (activePreview?.mode !== 'queue' && currentDy < 0) currentDy *= 0.2;
 
       const progress = Math.min(1, Math.abs(currentDy) / 140);
       const scale = currentDy < 0 ? 1 - progress * 0.08 : 1 - progress * 0.05;
       swipeCard.style.transform = `translateY(${currentDy}px) scale(${scale})`;
 
       if (activePreview?.mode === 'queue') {
-        if (currentDy < -95) {
-          el('swipeHintText').textContent = 'ปล่อยนิ้วเพื่อส่งรูปเลย! 🚀';
-        } else {
-          el('swipeHintText').textContent = 'ปัดรูปขึ้นเพื่อส่งทันที!';
-        }
+        el('swipeHintText').textContent = currentDy < -95
+          ? 'ปล่อยนิ้วเพื่อส่งรูปเลย! 🚀'
+          : 'ปัดรูปขึ้นเพื่อส่งทันที!';
       }
     });
 
@@ -680,7 +848,7 @@
       if (!isDraggingCard) return;
       isDraggingCard = false;
       const dt = Math.max(1, performance.now() - dragStartTime);
-      const velocityY = currentDy / dt; // px/ms
+      const velocityY = currentDy / dt;
 
       if (activePreview?.mode === 'queue' && (currentDy < -95 || (currentDy < -45 && velocityY < -0.55))) {
         triggerSwipeSend();
@@ -695,12 +863,25 @@
     el('btnPreviewCancel').addEventListener('click', closePhotoPreview);
     el('btnPreviewSend').addEventListener('click', triggerSwipeSend);
 
-    // =========================================================================
-    // WEBRTC P2P & CHUNKED FILE TRANSFER
-    // =========================================================================
+    // Chunked File Transfer with WebRTC Backpressure
+    async function waitBufferLow() {
+      const dc = conn?.dataChannel;
+      if (!dc || dc.bufferedAmount <= MAX_BUFFERED) return;
+      await new Promise(resolve => {
+        const check = () => {
+          if (!dc || dc.bufferedAmount <= MAX_BUFFERED / 2) {
+            resolve();
+          } else {
+            setTimeout(check, 20);
+          }
+        };
+        setTimeout(check, 20);
+      });
+    }
+
     async function sendQueueItem(item) {
-      if (!isConnected || !dc || dc.readyState !== 'open') {
-        showToast('ยังไม่ได้เชื่อมต่อ 2 เครื่อง — กรุณาสแกน QR ก่อนครับ');
+      if (!isConnected || !conn || !conn.open) {
+        showToast('ยังไม่ได้เชื่อมต่อห้อง 4 หลักครับ');
         return;
       }
       if (sendingBusy) {
@@ -714,36 +895,28 @@
 
       try {
         transferStartMs = performance.now();
-        dc.send(JSON.stringify({
+        conn.send({
           type: 'meta',
           name: file.name,
           size: file.size,
           mime: file.type
-        }));
+        });
 
         let offset = 0;
         while (offset < file.size) {
-          if (dc.bufferedAmount > MAX_BUFFERED) {
-            await new Promise(resolve => {
-              const onLow = () => {
-                dc.removeEventListener('bufferedamountlow', onLow);
-                resolve();
-              };
-              dc.addEventListener('bufferedamountlow', onLow);
-            });
-          }
+          await waitBufferLow();
           const slice = file.slice(offset, offset + CHUNK_SIZE);
           const buf = await slice.arrayBuffer();
-          dc.send(buf);
+          conn.send({ type: 'chunk', buf });
           offset += buf.byteLength;
           updateProgress(`กำลังส่ง: ${file.name}`, offset, file.size);
         }
 
-        dc.send(JSON.stringify({ type: 'eof' }));
+        conn.send({ type: 'eof' });
         addFileRecord({ name: file.name, size: file.size, direction: 'out', blobUrl: null, mime: file.type });
         if (item.thumbUrl) URL.revokeObjectURL(item.thumbUrl);
         showToast(`ส่งไฟล์สำเร็จ: ${file.name}`);
-      } catch (err) {
+      } catch (_) {
         showToast('ส่งไฟล์ไม่สำเร็จ การเชื่อมต่ออาจขาดหาย');
       } finally {
         sendingBusy = false;
@@ -752,7 +925,7 @@
 
     el('btnSendAll').addEventListener('click', async () => {
       if (!isConnected) {
-        showToast('กรุณาเชื่อมต่อ 2 เครื่องด้วย QR ก่อนส่งครับ');
+        showToast('กรุณาเชื่อมต่อห้อง 4 หลักก่อนส่งครับ');
         return;
       }
       const copy = [...pendingQueue];
@@ -779,266 +952,14 @@
       e.target.value = '';
     });
 
-    // SDP Compression for compact scannable QR codes
-    async function encodeSignal(desc) {
-      const raw = JSON.stringify({ t: desc.type === 'offer' ? 'o' : 'a', s: desc.sdp });
-      if (typeof CompressionStream !== 'undefined') {
-        try {
-          const stream = new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'));
-          const buf = new Uint8Array(await new Response(stream).arrayBuffer());
-          let bin = '';
-          for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
-          return 'Z:' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-        } catch (_) {}
-      }
-      return 'B:' + btoa(unescape(encodeURIComponent(raw)));
+    // Auto-join if opened from QR link (?join=XXXX)
+    const urlParams = new URLSearchParams(window.location.search);
+    const joinParam = urlParams.get('join');
+    if (joinParam && /^\d{4}$/.test(joinParam)) {
+      switchToJoinTab();
+      el('joinCodeInput').value = joinParam;
+      joinRoomByCode(joinParam);
     }
-
-    async function decodeSignal(str) {
-      const trimmed = str.trim();
-      let jsonStr;
-      if (trimmed.startsWith('Z:') && typeof DecompressionStream !== 'undefined') {
-        const b64 = trimmed.slice(2).replace(/-/g, '+').replace(/_/g, '/');
-        const bin = atob(b64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-        jsonStr = await new Response(stream).text();
-      } else if (trimmed.startsWith('B:')) {
-        jsonStr = decodeURIComponent(escape(atob(trimmed.slice(2))));
-      } else {
-        jsonStr = decodeURIComponent(escape(atob(trimmed)));
-      }
-      const parsed = JSON.parse(jsonStr);
-      if (parsed.t && parsed.s) {
-        return { type: parsed.t === 'o' ? 'offer' : 'answer', sdp: parsed.s };
-      }
-      return parsed;
-    }
-
-    function renderQr(containerId, wrapperId, text) {
-      const box = el(containerId);
-      box.innerHTML = '';
-      el(wrapperId).classList.remove('hidden');
-      new QRCode(box, {
-        text,
-        width: 240,
-        height: 240,
-        colorDark: '#000000',
-        colorLight: '#ffffff',
-        correctLevel: QRCode.CorrectLevel.L
-      });
-    }
-
-    function setupPeerConnection() {
-      if (pc) pc.close();
-      pc = new RTCPeerConnection({ iceServers: [] });
-
-      pc.onconnectionstatechange = () => {
-        if (pc.connectionState === 'connected') {
-          setConnStatus('เชื่อมต่อแล้ว', 'connected');
-          showToast('เชื่อมต่อ P2P สำเร็จแล้ว!');
-        } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
-          setConnStatus('การเชื่อมต่อหลุด', 'idle');
-        }
-      };
-
-      pc.ondatachannel = event => attachDataChannel(event.channel);
-    }
-
-    function attachDataChannel(channel) {
-      dc = channel;
-      dc.binaryType = 'arraybuffer';
-      dc.bufferedAmountLowThreshold = MAX_BUFFERED / 2;
-
-      dc.onopen = () => {
-        setConnStatus('เชื่อมต่อแล้ว', 'connected');
-        showToast('พร้อมส่งรูปและไฟล์แล้ว!');
-      };
-      dc.onclose = () => setConnStatus('ตัดการเชื่อมต่อแล้ว', 'idle');
-
-      dc.onmessage = event => {
-        if (typeof event.data === 'string') {
-          const msg = JSON.parse(event.data);
-          if (msg.type === 'meta') {
-            incomingMeta = msg;
-            incomingChunks = [];
-            incomingBytes = 0;
-            transferStartMs = performance.now();
-            updateProgress(`กำลังรับ: ${msg.name}`, 0, msg.size);
-          } else if (msg.type === 'eof' && incomingMeta) {
-            const blob = new Blob(incomingChunks, { type: incomingMeta.mime || 'application/octet-stream' });
-            const url = URL.createObjectURL(blob);
-            updateProgress(`รับเสร็จแล้ว: ${incomingMeta.name}`, incomingMeta.size, incomingMeta.size);
-            addFileRecord({
-              name: incomingMeta.name,
-              size: incomingMeta.size,
-              direction: 'in',
-              blobUrl: url,
-              mime: incomingMeta.mime
-            });
-            showToast(`ได้รับไฟล์: ${incomingMeta.name}`);
-            incomingMeta = null;
-            incomingChunks = [];
-          }
-        } else if (incomingMeta) {
-          incomingChunks.push(event.data);
-          incomingBytes += event.data.byteLength;
-          updateProgress(`กำลังรับ: ${incomingMeta.name}`, incomingBytes, incomingMeta.size);
-        }
-      };
-    }
-
-    function waitForIceGathering(peer) {
-      return new Promise(resolve => {
-        if (peer.iceGatheringState === 'complete') return resolve();
-        const check = () => {
-          if (peer.iceGatheringState === 'complete') {
-            peer.removeEventListener('icegatheringstatechange', check);
-            resolve();
-          }
-        };
-        peer.addEventListener('icegatheringstatechange', check);
-        setTimeout(resolve, 2200);
-      });
-    }
-
-    // Disconnect button
-    el('btnDisconnect').addEventListener('click', () => {
-      if (dc) dc.close();
-      if (pc) pc.close();
-      dc = null;
-      pc = null;
-      setConnStatus('ยังไม่เชื่อมต่อ', 'idle');
-      showToast('ตัดการเชื่อมต่อแล้ว');
-    });
-
-    // Camera QR Scanner
-    async function openScanner(title, onDecoded) {
-      el('scannerTitle').textContent = title;
-      el('scannerHint').textContent = 'เล็งกล้องไปที่ QR Code บนหน้าจออีกเครื่อง';
-      el('scannerModal').classList.remove('hidden');
-
-      html5QrScanner = new Html5Qrcode('qrReader');
-      try {
-        await html5QrScanner.start(
-          { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 230, height: 230 } },
-          async decodedText => {
-            await closeScanner();
-            onDecoded(decodedText);
-          },
-          () => {}
-        );
-      } catch (_) {
-        el('scannerHint').textContent = 'ไม่สามารถเปิดกล้องได้ กรุณาอนุญาตสิทธิ์กล้อง หรือใช้โค้ดข้อความแทน';
-      }
-    }
-
-    async function closeScanner() {
-      if (html5QrScanner) {
-        try {
-          if (html5QrScanner.isScanning) await html5QrScanner.stop();
-          html5QrScanner.clear();
-        } catch (_) {}
-        html5QrScanner = null;
-      }
-      el('scannerModal').classList.add('hidden');
-    }
-
-    el('btnCloseScanner').addEventListener('click', closeScanner);
-
-    // Tabs
-    el('tabSender').addEventListener('click', () => {
-      el('senderFlow').classList.remove('hidden');
-      el('receiverFlow').classList.add('hidden');
-      el('tabSender').className = 'py-2.5 px-3 rounded-xl bg-sky-500 text-slate-950 shadow-md shadow-sky-500/20 transition flex items-center justify-center gap-1.5';
-      el('tabReceiver').className = 'py-2.5 px-3 rounded-xl text-slate-400 hover:text-slate-100 transition flex items-center justify-center gap-1.5';
-    });
-
-    el('tabReceiver').addEventListener('click', () => {
-      el('receiverFlow').classList.remove('hidden');
-      el('senderFlow').classList.add('hidden');
-      el('tabReceiver').className = 'py-2.5 px-3 rounded-xl bg-sky-500 text-slate-950 shadow-md shadow-sky-500/20 transition flex items-center justify-center gap-1.5';
-      el('tabSender').className = 'py-2.5 px-3 rounded-xl text-slate-400 hover:text-slate-100 transition flex items-center justify-center gap-1.5';
-    });
-
-    // Sender Flow
-    el('btnCreateOffer').addEventListener('click', async () => {
-      setupPeerConnection();
-      attachDataChannel(pc.createDataChannel('han-transfer', { ordered: true }));
-      setConnStatus('กำลังสร้าง QR...', 'waiting');
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      await waitForIceGathering(pc);
-      const encoded = await encodeSignal(pc.localDescription);
-      el('offerOut').value = encoded;
-      renderQr('offerQrBox', 'offerQrWrapper', encoded);
-      setConnStatus('รอสแกน QR ตอบกลับ', 'waiting');
-    });
-
-    el('btnCopyOffer').addEventListener('click', () => {
-      if (!el('offerOut').value) return;
-      navigator.clipboard?.writeText(el('offerOut').value);
-      showToast('คัดลอกโค้ด Offer แล้ว');
-    });
-
-    async function applyAnswer(encodedAnswer) {
-      try {
-        const answer = await decodeSignal(encodedAnswer);
-        await pc.setRemoteDescription(answer);
-        setConnStatus('กำลังเชื่อมต่อ...', 'waiting');
-      } catch (_) {
-        showToast('QR หรือโค้ดตอบกลับไม่ถูกต้อง กรุณาลองใหม่');
-      }
-    }
-
-    el('btnScanAnswer').addEventListener('click', () => {
-      if (!pc) {
-        showToast('กรุณากด "สร้าง QR เชื่อมต่อ" ในขั้นที่ 1 ก่อนครับ');
-        return;
-      }
-      openScanner('สแกน QR ตอบกลับจากเครื่องที่ 2', text => {
-        el('answerIn').value = text;
-        applyAnswer(text);
-      });
-    });
-
-    el('btnAcceptAnswer').addEventListener('click', () => applyAnswer(el('answerIn').value));
-
-    // Receiver Flow
-    async function handleOffer(encodedOffer) {
-      try {
-        const offer = await decodeSignal(encodedOffer);
-        setupPeerConnection();
-        setConnStatus('กำลังสร้าง QR ตอบกลับ...', 'waiting');
-        await pc.setRemoteDescription(offer);
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        await waitForIceGathering(pc);
-        const encoded = await encodeSignal(pc.localDescription);
-        el('answerOut').value = encoded;
-        renderQr('answerQrBox', 'answerQrWrapper', encoded);
-        setConnStatus('รอเครื่องที่ 1 สแกนกลับ', 'waiting');
-      } catch (_) {
-        showToast('QR หรือโค้ดไม่ถูกต้อง กรุณาลองใหม่');
-      }
-    }
-
-    el('btnScanOffer').addEventListener('click', () => {
-      openScanner('สแกน QR จากเครื่องที่ 1', text => {
-        el('offerIn').value = text;
-        handleOffer(text);
-      });
-    });
-
-    el('btnCreateAnswer').addEventListener('click', () => handleOffer(el('offerIn').value));
-
-    el('btnCopyAnswer').addEventListener('click', () => {
-      if (!el('answerOut').value) return;
-      navigator.clipboard?.writeText(el('answerOut').value);
-      showToast('คัดลอกโค้ด Answer แล้ว');
-    });
 
     // Register PWA Service Worker
     if ('serviceWorker' in navigator) {

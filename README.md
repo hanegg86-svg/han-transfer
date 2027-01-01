@@ -2,7 +2,7 @@
 
 แอปสำหรับรับ-ส่งไฟล์ความเร็วสูงระหว่างมือถือผ่านวง **Personal Hotspot / Local Wi-Fi** มีทั้งเวอร์ชัน **Web App (HTML + QR Code)** และ **Flutter App (Android / iOS)**
 
-- 🌐 **ใช้งานเวอร์ชันเว็บทันที (GitHub Pages):** https://hanegg86-svg.github.io/han-transfer/ (ไฟล์ [docs/index.html](docs/index.html) — ใช้ WebRTC P2P + สแกน QR Code แลก Offer/Answer ไม่ต้องลงแอป)
+- 🌐 **ใช้งานเวอร์ชันเว็บทันที (GitHub Pages):** https://hanegg86-svg.github.io/han-transfer/ (ไฟล์ [docs/index.html](docs/index.html) — จับคู่ด้วย **รหัสห้อง 4 หลัก** หรือ **QR จุดใหญ่สแกนง่าย** + พรีวิวรูปปัดขึ้นเพื่อส่ง และรองรับติดตั้งเป็น PWA)
 
 ## ฟีเจอร์หลัก
 - **โหมดส่งไฟล์ (Host / Local HTTP Server):**
