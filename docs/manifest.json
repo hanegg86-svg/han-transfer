@@ -1,0 +1,26 @@
+{
+  "name": "Han Transfer — ส่งไฟล์ P2P ผ่าน Hotspot",
+  "short_name": "Han Transfer",
+  "description": "ส่งรูปภาพและไฟล์ความเร็วสูงระหว่างมือถือผ่านวง Hotspot / Wi-Fi ด้วย QR Code โดยไม่ต้องผ่านเซิร์ฟเวอร์กลาง",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070b14",
+  "theme_color": "#070b14",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

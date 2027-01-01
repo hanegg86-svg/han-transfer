@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Han Transfer — ส่งไฟล์ P2P ผ่าน Hotspot</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#070b14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Han Transfer" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -50,11 +57,7 @@
     <!-- Top App Bar -->
     <header class="flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-500 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
-          <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"/>
-          </svg>
-        </div>
+        <img src="./icons/icon-192.png" alt="Han Transfer" class="w-10 h-10 rounded-2xl shadow-lg shadow-sky-500/20 border border-sky-400/25 shrink-0" />
         <div class="min-w-0">
           <h1 class="text-base font-bold tracking-tight truncate">Han Transfer</h1>
           <p class="text-xs text-slate-400 truncate">ส่งไฟล์ P2P ความเร็วสูงในวง Hotspot</p>
@@ -1036,6 +1039,13 @@
       navigator.clipboard?.writeText(el('answerOut').value);
       showToast('คัดลอกโค้ด Answer แล้ว');
     });
+
+    // Register PWA Service Worker
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
   })();
   </script>
 </body>
