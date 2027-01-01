@@ -6,6 +6,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../models/shared_file_item.dart';
 import '../services/hotspot_client.dart';
+import '../utils/qr_link_parser.dart';
+import 'qr_scanner_screen.dart';
 
 class ReceiveTab extends StatefulWidget {
   const ReceiveTab({super.key});
@@ -24,6 +26,23 @@ class _ReceiveTabState extends State<ReceiveTab> {
   List<RemoteFileItem> _remoteFiles = [];
   final Map<String, double> _progressById = {};
   final Map<String, String> _savedPathById = {};
+
+  Future<void> _scanQr() async {
+    final result = await Navigator.of(context).push<ScannedShareTarget>(
+      MaterialPageRoute(builder: (_) => const QrScannerScreen()),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _urlController.text = result.address;
+      if (result.pin.isNotEmpty) {
+        _pinController.text = result.pin;
+      }
+      _error = null;
+    });
+    if (result.pin.isNotEmpty) {
+      await _connect();
+    }
+  }
 
   Future<void> _connect() async {
     setState(() {
@@ -115,8 +134,17 @@ class _ReceiveTabState extends State<ReceiveTab> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'เชื่อมต่อ Wi-Fi ของเครื่องผู้ส่งก่อน จากนั้นกรอก IP และ PIN 4 หลัก',
+                  'เชื่อมต่อ Wi-Fi ของเครื่องผู้ส่งก่อน จากนั้นสแกน QR หรือกรอก IP และ PIN 4 หลัก',
                   style: TextStyle(color: Colors.grey[400], fontSize: 12),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonalIcon(
+                    onPressed: _connecting ? null : _scanQr,
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: const Text('สแกน QR Code เพื่อเชื่อมต่ออัตโนมัติ'),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Wrap(

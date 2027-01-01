@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hotspot_share/models/shared_file_item.dart';
 import 'package:hotspot_share/services/hotspot_client.dart';
 import 'package:hotspot_share/services/hotspot_server.dart';
+import 'package:hotspot_share/utils/qr_link_parser.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
@@ -64,5 +65,19 @@ void main() {
         await tempRoot.delete(recursive: true);
       }
     }
+  });
+
+  test('parseHotspotQr extracts address and PIN accurately', () {
+    final full = parseHotspotQr('http://192.168.43.1:8080/?pin=4821');
+    expect(full, isNotNull);
+    expect(full!.address, '192.168.43.1:8080');
+    expect(full.pin, '4821');
+
+    final noScheme = parseHotspotQr('172.20.10.1:8080?pin=9900');
+    expect(noScheme, isNotNull);
+    expect(noScheme!.address, '172.20.10.1:8080');
+    expect(noScheme.pin, '9900');
+
+    expect(parseHotspotQr('   '), isNull);
   });
 }

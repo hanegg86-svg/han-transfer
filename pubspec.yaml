@@ -41,6 +41,7 @@ dependencies:
   path: ^1.9.1
   http: ^1.7.0
   wakelock_plus: ^1.8.2
+  mobile_scanner: ^7.5.1
 
 dev_dependencies:
   flutter_test:

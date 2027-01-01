@@ -66,6 +66,8 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>ใช้กล้องเพื่อสแกน QR Code เชื่อมต่อรับไฟล์ผ่านวง Hotspot</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>ใช้เครือข่าย Wi-Fi/Hotspot ภายในเพื่อค้นหาและรับ-ส่งไฟล์ระหว่างอุปกรณ์</string>
 	<key>NSAppTransportSecurity</key>
